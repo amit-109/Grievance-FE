@@ -35,6 +35,7 @@ export default function Navbar() {
   const handleLogout = () => {
     setAnchorEl(null)
     logout()
+    alert('Logged out successfully!')
     navigate('/')
   }
 

@@ -15,11 +15,13 @@ import {
   Logout as LogoutIcon
 } from '@mui/icons-material'
 import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../contexts/AuthContext'
 
 const drawerWidth = 240
 
 export default function Sidebar() {
   const navigate = useNavigate()
+  const { logout, isAuthenticated } = useAuth()
 
   const menuItems = [
     { text: 'Dashboard', icon: <DashboardIcon />, path: '/dashboard' },
@@ -27,6 +29,8 @@ export default function Sidebar() {
   ]
 
   const handleLogout = () => {
+    logout()
+    alert('Logged out successfully!')
     navigate('/')
   }
 

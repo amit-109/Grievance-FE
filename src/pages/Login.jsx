@@ -24,6 +24,7 @@ export default function Login() {
     const result = await login(credentials)
 
     if (result.success) {
+      alert('Login successful! Welcome to the Grievance Management System.')
       navigate('/')
     } else {
       setError(result.error)
