@@ -1,0 +1,311 @@
+import { useState, useEffect } from 'react'
+import {
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Button, Typography, Box, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid, Chip
+} from '@mui/material'
+import { Edit, Delete, Visibility } from '@mui/icons-material'
+import { api } from '../services/api'
+
+export default function GrievanceList({ grievances, loading, onEdit, onDelete }) {
+  const [deleteDialog, setDeleteDialog] = useState({ open: false, grievance: null })
+  const [viewDialog, setViewDialog] = useState({ open: false, grievance: null })
+  const [types, setTypes] = useState([])
+  const [orgs, setOrgs] = useState([])
+
+  useEffect(() => {
+    api.get('/grievance-types').then(r => setTypes(r.data)).catch(console.error)
+  }, [])
+
+  const getTypeName = (typeId) => {
+    const type = types.find(t => t.Id === typeId)
+    return type ? type.Type : typeId
+  }
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'Open':
+        return { bg: '#e3f2fd', color: '#1976d2' }
+      case 'In Progress':
+        return { bg: '#fff3e0', color: '#f57c00' }
+      case 'Resolved':
+        return { bg: '#e8f5e8', color: '#2e7d32' }
+      case 'Closed':
+        return { bg: '#fafafa', color: '#616161' }
+      default:
+        return { bg: '#f5f5f5', color: '#424242' }
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!deleteDialog.grievance) return
+    try {
+      await api.delete(`/grievances/${deleteDialog.grievance.Id}`)
+      onDelete(deleteDialog.grievance.Id)
+      setDeleteDialog({ open: false, grievance: null })
+      alert('Grievance deleted successfully')
+    } catch (error) {
+      alert('Error deleting grievance: ' + (error.response?.data?.message || error.message))
+    }
+  }
+
+  if (loading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+        <CircularProgress />
+      </Box>
+    )
+  }
+
+  return (
+    <Paper sx={{ p: 3, mt: 4, borderRadius: 2 }}>
+      <Box sx={{ mb: 3 }}>
+        <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 'bold', color: '#1976d2' }}>
+          Grievance Records
+        </Typography>
+        <Typography variant="body1" color="text.secondary">
+          View and manage all submitted grievances
+        </Typography>
+      </Box>
+
+      {grievances.length === 0 ? (
+        <Box sx={{ textAlign: 'center', py: 8 }}>
+          <Typography variant="h6" color="text.secondary">
+            No grievances found
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            Grievances will appear here once submitted
+          </Typography>
+        </Box>
+      ) : (
+        <TableContainer sx={{ borderRadius: 1, border: '1px solid #e0e0e0' }}>
+          <Table>
+            <TableHead sx={{ bgcolor: '#f5f5f5' }}>
+              <TableRow>
+                <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Student Name</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Email</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Mobile</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Enrolment No</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Type</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Status</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Actions</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {grievances.map((g, index) => (
+                <TableRow
+                  key={g.Id}
+                  sx={{
+                    '&:nth-of-type(odd)': { bgcolor: '#fafafa' },
+                    '&:hover': { bgcolor: '#f0f0f0' }
+                  }}
+                >
+                  <TableCell sx={{ fontSize: '0.9rem' }}>{g.StudentName}</TableCell>
+                  <TableCell sx={{ fontSize: '0.9rem' }}>{g.EmailId}</TableCell>
+                  <TableCell sx={{ fontSize: '0.9rem' }}>{g.MobileNo}</TableCell>
+                  <TableCell sx={{ fontSize: '0.9rem' }}>{g.EnrolmentNo}</TableCell>
+                  <TableCell sx={{ fontSize: '0.9rem' }}>{getTypeName(g.GrievanceTypeId)}</TableCell>
+                  <TableCell>
+                    <Box
+                      sx={{
+                        px: 1.5,
+                        py: 0.5,
+                        borderRadius: 1,
+                        display: 'inline-block',
+                        fontSize: '0.8rem',
+                        fontWeight: 'bold',
+                        bgcolor: getStatusColor(g.Status).bg,
+                        color: getStatusColor(g.Status).color
+                      }}
+                    >
+                      {g.Status}
+                    </Box>
+                  </TableCell>
+                  <TableCell>
+                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="primary"
+                        onClick={() => setViewDialog({ open: true, grievance: g })}
+                        startIcon={<Visibility />}
+                        sx={{
+                          fontSize: '0.8rem',
+                          borderRadius: 1,
+                          textTransform: 'none'
+                        }}
+                      >
+                        View
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={() => onEdit(g)}
+                        startIcon={<Edit />}
+                        sx={{
+                          fontSize: '0.8rem',
+                          borderRadius: 1,
+                          textTransform: 'none'
+                        }}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="error"
+                        onClick={() => setDeleteDialog({ open: true, grievance: g })}
+                        startIcon={<Delete />}
+                        sx={{
+                          fontSize: '0.8rem',
+                          borderRadius: 1,
+                          textTransform: 'none'
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    </Box>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog
+        open={deleteDialog.open}
+        onClose={() => setDeleteDialog({ open: false, grievance: null })}
+      >
+        <DialogTitle>Confirm Delete</DialogTitle>
+        <DialogContent>
+          Are you sure you want to delete this grievance for {deleteDialog.grievance?.StudentName}?
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleteDialog({ open: false, grievance: null })}>
+            Cancel
+          </Button>
+          <Button onClick={handleDelete} color="error">
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* View Grievance Details Dialog */}
+      <Dialog
+        open={viewDialog.open}
+        onClose={() => setViewDialog({ open: false, grievance: null })}
+        maxWidth="md"
+        fullWidth
+      >
+        <DialogTitle sx={{ bgcolor: '#f5f5f5', pb: 1 }}>
+          <Typography variant="h6" component="div" sx={{ fontWeight: 'bold', color: '#1976d2' }}>
+            Grievance Details
+          </Typography>
+        </DialogTitle>
+        <DialogContent sx={{ pt: 3 }}>
+          {viewDialog.grievance && (
+            <Box>
+              <Grid container spacing={2}>
+                <Grid item xs={12} sm={6}>
+                  <Box sx={{ mb: 2 }}>
+                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                      Student Name
+                    </Typography>
+                    <Typography variant="body1" sx={{ fontWeight: 'medium' }}>
+                      {viewDialog.grievance.StudentName}
+                    </Typography>
+                  </Box>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Box sx={{ mb: 2 }}>
+                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                      Email Address
+                    </Typography>
+                    <Typography variant="body1">
+                      {viewDialog.grievance.EmailId}
+                    </Typography>
+                  </Box>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Box sx={{ mb: 2 }}>
+                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                      Mobile Number
+                    </Typography>
+                    <Typography variant="body1">
+                      {viewDialog.grievance.MobileNo}
+                    </Typography>
+                  </Box>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Box sx={{ mb: 2 }}>
+                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                      Enrolment Number
+                    </Typography>
+                    <Typography variant="body1">
+                      {viewDialog.grievance.EnrolmentNo}
+                    </Typography>
+                  </Box>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Box sx={{ mb: 2 }}>
+                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                      Grievance Type
+                    </Typography>
+                    <Typography variant="body1">
+                      {getTypeName(viewDialog.grievance.GrievanceTypeId)}
+                    </Typography>
+                  </Box>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Box sx={{ mb: 2 }}>
+                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                      Status
+                    </Typography>
+                    <Chip
+                      label={viewDialog.grievance.Status}
+                      sx={{
+                        bgcolor: getStatusColor(viewDialog.grievance.Status).bg,
+                        color: getStatusColor(viewDialog.grievance.Status).color,
+                        fontWeight: 'bold'
+                      }}
+                    />
+                  </Box>
+                </Grid>
+                <Grid item xs={12}>
+                  <Box sx={{ mb: 2 }}>
+                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                      Organization
+                    </Typography>
+                    <Typography variant="body1">
+                      {/* We could fetch organization details here if needed */}
+                      Organization ID: {viewDialog.grievance.OUId}
+                    </Typography>
+                  </Box>
+                </Grid>
+                <Grid item xs={12}>
+                  <Box sx={{ mb: 2 }}>
+                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                      Grievance Details
+                    </Typography>
+                    <Typography variant="body1" sx={{ whiteSpace: 'pre-wrap', bgcolor: '#f9f9f9', p: 2, borderRadius: 1 }}>
+                      {viewDialog.grievance.GrievanceDetail}
+                    </Typography>
+                  </Box>
+                </Grid>
+              </Grid>
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ p: 3, pt: 0 }}>
+          <Button
+            onClick={() => setViewDialog({ open: false, grievance: null })}
+            variant="outlined"
+            sx={{ borderRadius: 2 }}
+          >
+            Close
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Paper>
+  )
+}
