@@ -6,12 +6,15 @@ import {
   Menu,
   MenuItem,
   Box,
-  Button
+  Button,
+  useTheme,
+  useMediaQuery
 } from '@mui/material'
 import {
   AccountCircle,
   Notifications as NotificationsIcon,
-  Login as LoginIcon
+  Login as LoginIcon,
+  Menu as MenuIcon
 } from '@mui/icons-material'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -23,6 +26,8 @@ export default function Navbar() {
   const [anchorEl, setAnchorEl] = useState(null)
   const navigate = useNavigate()
   const { isAuthenticated, logout, isAdmin } = useAuth()
+  const theme = useTheme()
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'))
 
   const handleMenu = (event) => {
     setAnchorEl(event.currentTarget)
@@ -47,8 +52,8 @@ export default function Navbar() {
     <AppBar
       position="fixed"
       sx={{
-        width: `calc(100% - ${drawerWidth}px)`,
-        ml: `${drawerWidth}px`,
+        width: isMobile ? '100%' : `calc(100% - ${drawerWidth}px)`,
+        ml: isMobile ? 0 : `${drawerWidth}px`,
         bgcolor: 'white',
         color: 'black',
         boxShadow: 1

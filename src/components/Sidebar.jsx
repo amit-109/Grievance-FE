@@ -7,7 +7,9 @@ import {
   ListItemText,
   Divider,
   Typography,
-  Box
+  Box,
+  useMediaQuery,
+  useTheme
 } from '@mui/material'
 import {
   Dashboard as DashboardIcon,
@@ -22,6 +24,8 @@ const drawerWidth = 240
 export default function Sidebar() {
   const navigate = useNavigate()
   const { logout, isAuthenticated } = useAuth()
+  const theme = useTheme()
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'))
 
   const menuItems = [
     { text: 'Dashboard', icon: <DashboardIcon />, path: '/dashboard' },
@@ -46,7 +50,7 @@ export default function Sidebar() {
           color: 'white'
         },
       }}
-      variant="permanent"
+      variant={isMobile ? "temporary" : "permanent"}
       anchor="left"
     >
       <Box sx={{ p: 2 }}>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import {
-  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Button, Typography, Box, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid, Chip, TablePagination
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Button, Typography, Box, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid, Chip, TablePagination, Card, CardContent, useTheme, useMediaQuery
 } from '@mui/material'
 import { Edit, Delete, Visibility } from '@mui/icons-material'
 import { api } from '../services/api'
@@ -14,6 +14,8 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
   const { isAdmin } = useAuth()
+  const theme = useTheme()
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'))
 
   useEffect(() => {
     api.get('/grievance-types').then(r => setTypes(r.data)).catch(() => {})
@@ -98,7 +100,114 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
             Grievances will appear here once submitted
           </Typography>
         </Box>
+      ) : isMobile ? (
+        // Mobile Card View
+        <Box>
+          {paginatedGrievances.map((g) => (
+            <Card key={g.Id} sx={{ mb: 2, borderRadius: 2 }}>
+              <CardContent sx={{ pb: 2 }}>
+                <Box sx={{ mb: 2 }}>
+                  <Typography variant="h6" sx={{ fontWeight: 'bold', color: '#1976d2', mb: 1 }}>
+                    {g.StudentName}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+                    {g.EmailId}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {g.MobileNo} • {g.EnrolmentNo}
+                  </Typography>
+                </Box>
+
+                <Box sx={{ mb: 2 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 'medium', mb: 0.5 }}>
+                    College: {getOrgInfo(g)}
+                  </Typography>
+                  <Typography variant="body2" sx={{ mb: 0.5 }}>
+                    Type: {getTypeName(g.GrievanceTypeId)}
+                  </Typography>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Typography variant="body2">Status:</Typography>
+                    <Box
+                      sx={{
+                        px: 1.5,
+                        py: 0.5,
+                        borderRadius: 1,
+                        display: 'inline-block',
+                        fontSize: '0.75rem',
+                        fontWeight: 'bold',
+                        bgcolor: getStatusColor(g.Status).bg,
+                        color: getStatusColor(g.Status).color
+                      }}
+                    >
+                      {g.Status}
+                    </Box>
+                  </Box>
+                </Box>
+
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="primary"
+                    onClick={() => setViewDialog({ open: true, grievance: g })}
+                    sx={{
+                      minWidth: 'auto',
+                      px: 2,
+                      borderRadius: 1
+                    }}
+                  >
+                    <Visibility fontSize="small" sx={{ mr: 0.5 }} />
+                    View
+                  </Button>
+                  {isAdmin && (
+                    <>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={() => onEdit(g)}
+                        sx={{
+                          minWidth: 'auto',
+                          px: 2,
+                          borderRadius: 1
+                        }}
+                      >
+                        <Edit fontSize="small" sx={{ mr: 0.5 }} />
+                        Edit
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="error"
+                        onClick={() => setDeleteDialog({ open: true, grievance: g })}
+                        sx={{
+                          minWidth: 'auto',
+                          px: 2,
+                          borderRadius: 1
+                        }}
+                      >
+                        <Delete fontSize="small" sx={{ mr: 0.5 }} />
+                        Delete
+                      </Button>
+                    </>
+                  )}
+                </Box>
+              </CardContent>
+            </Card>
+          ))}
+
+          <TablePagination
+            component="div"
+            count={grievances.length}
+            page={page}
+            onPageChange={handleChangePage}
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={handleChangeRowsPerPage}
+            rowsPerPageOptions={[5, 10, 25, 50]}
+            sx={{ mt: 2 }}
+          />
+        </Box>
       ) : (
+        // Desktop Table View
         <Box>
           <TableContainer sx={{ borderRadius: 1, border: '1px solid #e0e0e0' }}>
             <Table>
@@ -127,7 +236,7 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
                     <TableCell sx={{ fontSize: '0.9rem' }}>{g.EmailId}</TableCell>
                     <TableCell sx={{ fontSize: '0.9rem' }}>{g.MobileNo}</TableCell>
                     <TableCell sx={{ fontSize: '0.9rem' }}>{g.EnrolmentNo}</TableCell>
-                  <TableCell sx={{ fontSize: '0.9rem' }}>{getOrgInfo(g)}</TableCell>
+                    <TableCell sx={{ fontSize: '0.9rem' }}>{getOrgInfo(g)}</TableCell>
                     <TableCell sx={{ fontSize: '0.9rem' }}>{getTypeName(g.GrievanceTypeId)}</TableCell>
                     <TableCell>
                       <Box
@@ -146,50 +255,50 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
                       </Box>
                     </TableCell>
                     <TableCell>
-                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        color="primary"
-                        onClick={() => setViewDialog({ open: true, grievance: g })}
-                        sx={{
-                          minWidth: 'auto',
-                          p: 1,
-                          borderRadius: 1
-                        }}
-                      >
-                        <Visibility fontSize="small" />
-                      </Button>
-                      {isAdmin && (
-                        <>
-                          <Button
-                            size="small"
-                            variant="outlined"
-                            onClick={() => onEdit(g)}
-                            sx={{
-                              minWidth: 'auto',
-                              p: 1,
-                              borderRadius: 1
-                            }}
-                          >
-                            <Edit fontSize="small" />
-                          </Button>
-                          <Button
-                            size="small"
-                            variant="outlined"
-                            color="error"
-                            onClick={() => setDeleteDialog({ open: true, grievance: g })}
-                            sx={{
-                              minWidth: 'auto',
-                              p: 1,
-                              borderRadius: 1
-                            }}
-                          >
-                            <Delete fontSize="small" />
-                          </Button>
-                        </>
-                      )}
-                    </Box>
+                      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          color="primary"
+                          onClick={() => setViewDialog({ open: true, grievance: g })}
+                          sx={{
+                            minWidth: 'auto',
+                            p: 1,
+                            borderRadius: 1
+                          }}
+                        >
+                          <Visibility fontSize="small" />
+                        </Button>
+                        {isAdmin && (
+                          <>
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              onClick={() => onEdit(g)}
+                              sx={{
+                                minWidth: 'auto',
+                                p: 1,
+                                borderRadius: 1
+                              }}
+                            >
+                              <Edit fontSize="small" />
+                            </Button>
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              color="error"
+                              onClick={() => setDeleteDialog({ open: true, grievance: g })}
+                              sx={{
+                                minWidth: 'auto',
+                                p: 1,
+                                borderRadius: 1
+                              }}
+                            >
+                              <Delete fontSize="small" />
+                            </Button>
+                          </>
+                        )}
+                      </Box>
                     </TableCell>
                   </TableRow>
                 ))}

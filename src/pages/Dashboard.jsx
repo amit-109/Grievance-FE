@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react'
-import { Box, Button, Typography, Container, Grid, Paper } from '@mui/material'
+import { Box, Button, Typography, Container, Grid, Paper, useTheme, useMediaQuery } from '@mui/material'
 import { Add } from '@mui/icons-material'
 import Sidebar from '../components/Sidebar'
 import Navbar from '../components/Navbar'
@@ -15,6 +15,8 @@ export default function Dashboard() {
   const [editingGrievance, setEditingGrievance] = useState(null)
   const [grievances, setGrievances] = useState([])
   const [loading, setLoading] = useState(true)
+  const theme = useTheme()
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'))
 
   useEffect(() => {
     fetchGrievances()
@@ -65,8 +67,8 @@ export default function Dashboard() {
         component="main"
         sx={{
           flexGrow: 1,
-          p: 3,
-          width: { sm: `calc(100% - ${drawerWidth}px)` },
+          p: isMobile ? 2 : 3,
+          width: isMobile ? '100%' : { md: `calc(100% - ${drawerWidth}px)` },
           mt: '64px' // Height of AppBar
         }}
       >
