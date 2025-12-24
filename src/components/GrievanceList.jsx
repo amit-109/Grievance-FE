@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import {
-  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Button, Typography, Box, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid, Chip, TablePagination, Card, CardContent, useTheme, useMediaQuery
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Button, Typography, Box, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid, Chip, TablePagination, Card, CardContent, useTheme, useMediaQuery, TextField, MenuItem, InputAdornment
 } from '@mui/material'
+import { Search, FilterList } from '@mui/icons-material'
 import { Edit, Delete, Visibility } from '@mui/icons-material'
 import { api } from '../services/api'
 import { useAuth } from '../contexts/AuthContext'
@@ -13,6 +14,9 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
   const [orgs, setOrgs] = useState([])
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
+  const [typeFilter, setTypeFilter] = useState('')
   const { isAdmin } = useAuth()
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
@@ -43,7 +47,43 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
     setPage(0)
   }
 
-  const paginatedGrievances = grievances.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
+  const handleSearchChange = (event) => {
+    setSearchTerm(event.target.value)
+    setPage(0) // Reset to first page when searching
+  }
+
+  const handleStatusFilterChange = (event) => {
+    setStatusFilter(event.target.value)
+    setPage(0) // Reset to first page when filtering
+  }
+
+  const handleTypeFilterChange = (event) => {
+    setTypeFilter(event.target.value)
+    setPage(0) // Reset to first page when filtering
+  }
+
+  const clearFilters = () => {
+    setSearchTerm('')
+    setStatusFilter('')
+    setTypeFilter('')
+    setPage(0)
+  }
+
+  // Filter grievances based on search term and filters
+  const filteredGrievances = grievances.filter((g) => {
+    const matchesSearch = !searchTerm ||
+      g.StudentName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      g.EmailId?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      g.EnrolmentNo?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      g.MobileNo?.includes(searchTerm)
+
+    const matchesStatus = !statusFilter || g.Status === statusFilter
+    const matchesType = !typeFilter || g.GrievanceTypeId === typeFilter
+
+    return matchesSearch && matchesStatus && matchesType
+  })
+
+  const paginatedGrievances = filteredGrievances.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -88,6 +128,75 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
         </Typography>
         <Typography variant="body1" color="text.secondary">
           View and manage all submitted grievances
+        </Typography>
+      </Box>
+
+      {/* Search and Filter Controls */}
+      <Box sx={{ mb: 3, display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
+        <TextField
+          size="small"
+          placeholder="Search by name, email, enrolment number, or mobile..."
+          value={searchTerm}
+          onChange={handleSearchChange}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <Search />
+              </InputAdornment>
+            ),
+          }}
+          sx={{ minWidth: 300, flexGrow: 1 }}
+        />
+
+        <TextField
+          select
+          size="small"
+          label="Filter by Status"
+          value={statusFilter}
+          onChange={handleStatusFilterChange}
+          sx={{ minWidth: 150 }}
+        >
+          <MenuItem value="">All Status</MenuItem>
+          <MenuItem value="Open">Open</MenuItem>
+          <MenuItem value="In Progress">In Progress</MenuItem>
+          <MenuItem value="Resolved">Resolved</MenuItem>
+          <MenuItem value="Closed">Closed</MenuItem>
+        </TextField>
+
+        <TextField
+          select
+          size="small"
+          label="Filter by Type"
+          value={typeFilter}
+          onChange={handleTypeFilterChange}
+          sx={{ minWidth: 150 }}
+        >
+          <MenuItem value="">All Types</MenuItem>
+          {types.map((type) => (
+            <MenuItem key={type.Id} value={type.Id}>
+              {type.Type}
+            </MenuItem>
+          ))}
+        </TextField>
+
+        <Button
+          variant="outlined"
+          size="small"
+          onClick={clearFilters}
+          startIcon={<FilterList />}
+          sx={{ minWidth: 'auto' }}
+        >
+          Clear Filters
+        </Button>
+      </Box>
+
+      {/* Results Summary */}
+      <Box sx={{ mb: 2 }}>
+        <Typography variant="body2" color="text.secondary">
+          Showing {filteredGrievances.length} of {grievances.length} grievances
+          {(searchTerm || statusFilter || typeFilter) && (
+            <span> (filtered)</span>
+          )}
         </Typography>
       </Box>
 
@@ -197,7 +306,7 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
 
           <TablePagination
             component="div"
-            count={grievances.length}
+            count={filteredGrievances.length}
             page={page}
             onPageChange={handleChangePage}
             rowsPerPage={rowsPerPage}
@@ -213,6 +322,7 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
             <Table>
               <TableHead sx={{ bgcolor: '#f5f5f5' }}>
                 <TableRow>
+                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem', width: '60px' }}>S.No</TableCell>
                   <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Student Name</TableCell>
                   <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Email</TableCell>
                   <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Mobile</TableCell>
@@ -232,6 +342,9 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
                       '&:hover': { bgcolor: '#f0f0f0' }
                     }}
                   >
+                    <TableCell sx={{ fontSize: '0.9rem', fontWeight: 'bold' }}>
+                      {page * rowsPerPage + index + 1}
+                    </TableCell>
                     <TableCell sx={{ fontSize: '0.9rem' }}>{g.StudentName}</TableCell>
                     <TableCell sx={{ fontSize: '0.9rem' }}>{g.EmailId}</TableCell>
                     <TableCell sx={{ fontSize: '0.9rem' }}>{g.MobileNo}</TableCell>
@@ -308,7 +421,7 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
 
           <TablePagination
             component="div"
-            count={grievances.length}
+            count={filteredGrievances.length}
             page={page}
             onPageChange={handleChangePage}
             rowsPerPage={rowsPerPage}

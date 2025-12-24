@@ -9,6 +9,7 @@ export default function GrievanceForm({ onSubmit, initialData = null, onCancel =
   const [orgs, setOrgs] = useState([])
   const [types, setTypes] = useState([])
   const [loading, setLoading] = useState(false)
+  const [errors, setErrors] = useState({})
   const [form, setForm] = useState({
     OUId: '',
     GrievanceTypeId: '',
@@ -53,6 +54,13 @@ export default function GrievanceForm({ onSubmit, initialData = null, onCancel =
   }, [initialData, orgs])
 
   const handleSubmit = async () => {
+    // Validate all fields before submit
+    const enrolmentError = validateEnrolmentNo(form.EnrolmentNo)
+    if (enrolmentError) {
+      setErrors({ ...errors, EnrolmentNo: enrolmentError })
+      return
+    }
+
     setLoading(true)
     try {
       if (initialData) {
@@ -68,6 +76,13 @@ export default function GrievanceForm({ onSubmit, initialData = null, onCancel =
     } finally {
       setLoading(false)
     }
+  }
+
+  const validateEnrolmentNo = (value) => {
+    if (!value) return 'Enrolment Number is required'
+    if (!value.startsWith('MPUB25')) return 'Enrolment Number must start with MPUB25'
+    if (value.length !== 13) return 'Enrolment Number must be 13 characters long'
+    return ''
   }
 
   const isFormValid = form.OUId && form.GrievanceTypeId && form.EnrolmentNo && form.EmailId && form.MobileNo && form.StudentName && form.GrievanceDetail
@@ -144,9 +159,15 @@ export default function GrievanceForm({ onSubmit, initialData = null, onCancel =
             fullWidth
             label="Enrolment Number"
             value={form.EnrolmentNo}
-            onChange={(e) => setForm({ ...form, EnrolmentNo: e.target.value })}
+            onChange={(e) => {
+              setForm({ ...form, EnrolmentNo: e.target.value })
+              setErrors({ ...errors, EnrolmentNo: '' })
+            }}
+            onBlur={() => setErrors({ ...errors, EnrolmentNo: validateEnrolmentNo(form.EnrolmentNo) })}
             required
             variant="outlined"
+            error={!!errors.EnrolmentNo}
+            helperText={errors.EnrolmentNo}
             sx={{
               mb: 2,
               '& .MuiOutlinedInput-root': {
@@ -216,6 +237,7 @@ export default function GrievanceForm({ onSubmit, initialData = null, onCancel =
             label="Status"
             value={form.Status}
             onChange={(e) => setForm({ ...form, Status: e.target.value })}
+            disabled={!initialData}
             variant="outlined"
             sx={{
               mb: 2,

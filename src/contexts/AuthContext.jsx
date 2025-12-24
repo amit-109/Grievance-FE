@@ -21,6 +21,31 @@ export const AuthProvider = ({ children }) => {
       api.defaults.headers.common['Authorization'] = `Bearer ${token}`
       // You might want to validate the token here or fetch user info
       setUser({ isAdmin: true }) // Assuming logged in user is admin for now
+
+      // Add beforeunload listener to prevent accidental navigation/logout
+      const handleBeforeUnload = (e) => {
+        // Some browsers require returnValue to be set
+        e.returnValue = 'Are you sure you want to leave? You will be logged out.'
+        return 'Are you sure you want to leave? You will be logged out.'
+      }
+
+      const handlePopState = (e) => {
+        // Prevent browser back/forward navigation
+        const shouldLeave = window.confirm('Are you sure you want to go back? You will be logged out.')
+        if (!shouldLeave) {
+          // Push the current state back to prevent navigation
+          window.history.pushState(null, '', window.location.href)
+        }
+      }
+
+      window.addEventListener('beforeunload', handleBeforeUnload)
+      window.addEventListener('popstate', handlePopState)
+
+      // Cleanup function to remove the listeners
+      return () => {
+        window.removeEventListener('beforeunload', handleBeforeUnload)
+        window.removeEventListener('popstate', handlePopState)
+      }
     }
     setLoading(false)
   }, [])
