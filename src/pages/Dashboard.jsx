@@ -25,7 +25,7 @@ export default function Dashboard() {
       const response = await api.get('/grievances')
       setGrievances(response.data)
     } catch (error) {
-      console.error('Error fetching grievances:', error)
+      // Error fetching grievances
     } finally {
       setLoading(false)
     }
@@ -37,9 +37,15 @@ export default function Dashboard() {
     fetchGrievances() // Refresh list
   }
 
-  const handleEdit = (grievance) => {
-    setEditingGrievance(grievance)
-    setShowForm(true)
+  const handleEdit = async (grievance) => {
+    try {
+      const response = await api.get(`/grievances/${grievance.Id}`)
+      setEditingGrievance(response.data)
+      setShowForm(true)
+    } catch (error) {
+      // Error fetching grievance details
+      alert('Error loading grievance details for editing')
+    }
   }
 
   const handleCancel = () => {

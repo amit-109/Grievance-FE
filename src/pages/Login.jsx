@@ -1,10 +1,42 @@
 
-import { Button, Container, Paper, Typography, Box, TextField } from '@mui/material'
+import { useState } from 'react'
+import { Button, Container, Paper, Typography, Box, TextField, Alert, CircularProgress } from '@mui/material'
 import { Login as LoginIcon } from '@mui/icons-material'
 import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../contexts/AuthContext'
 
 export default function Login() {
   const navigate = useNavigate()
+  const { login } = useAuth()
+  const [credentials, setCredentials] = useState({ email: '', password: '' })
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  const handleLogin = async () => {
+    if (!credentials.email || !credentials.password) {
+      setError('Please enter both username and password')
+      return
+    }
+
+    setLoading(true)
+    setError('')
+
+    const result = await login(credentials)
+
+    if (result.success) {
+      navigate('/')
+    } else {
+      setError(result.error)
+    }
+
+    setLoading(false)
+  }
+
+  const handleKeyPress = (e) => {
+    if (e.key === 'Enter') {
+      handleLogin()
+    }
+  }
 
   return (
     <Box
@@ -30,14 +62,23 @@ export default function Login() {
               Grievance Management System
             </Typography>
             <Typography variant="body1" color="text.secondary">
-              Welcome back! Please sign in to continue
+              Admin Login
             </Typography>
           </Box>
+
+          {error && (
+            <Alert severity="error" sx={{ mb: 3 }}>
+              {error}
+            </Alert>
+          )}
 
           <Box sx={{ mb: 4 }}>
             <TextField
               fullWidth
-              label="Username"
+              label="Email"
+              value={credentials.email}
+              onChange={(e) => setCredentials({ ...credentials, email: e.target.value })}
+              onKeyPress={handleKeyPress}
               variant="outlined"
               sx={{
                 mb: 2,
@@ -50,6 +91,9 @@ export default function Login() {
               fullWidth
               label="Password"
               type="password"
+              value={credentials.password}
+              onChange={(e) => setCredentials({ ...credentials, password: e.target.value })}
+              onKeyPress={handleKeyPress}
               variant="outlined"
               sx={{
                 '& .MuiOutlinedInput-root': {
@@ -63,8 +107,9 @@ export default function Login() {
             fullWidth
             variant="contained"
             size="large"
-            startIcon={<LoginIcon />}
-            onClick={() => navigate('/dashboard')}
+            startIcon={loading ? <CircularProgress size={20} /> : <LoginIcon />}
+            onClick={handleLogin}
+            disabled={loading}
             sx={{
               py: 1.5,
               borderRadius: 2,
@@ -73,12 +118,8 @@ export default function Login() {
               textTransform: 'none'
             }}
           >
-            Sign In
+            {loading ? 'Signing In...' : 'Sign In'}
           </Button>
-
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-            Demo: Click to proceed without credentials
-          </Typography>
         </Paper>
       </Container>
     </Box>

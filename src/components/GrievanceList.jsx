@@ -1,24 +1,47 @@
 import { useState, useEffect } from 'react'
 import {
-  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Button, Typography, Box, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid, Chip
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Button, Typography, Box, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid, Chip, TablePagination
 } from '@mui/material'
 import { Edit, Delete, Visibility } from '@mui/icons-material'
 import { api } from '../services/api'
+import { useAuth } from '../contexts/AuthContext'
 
 export default function GrievanceList({ grievances, loading, onEdit, onDelete }) {
   const [deleteDialog, setDeleteDialog] = useState({ open: false, grievance: null })
   const [viewDialog, setViewDialog] = useState({ open: false, grievance: null })
   const [types, setTypes] = useState([])
   const [orgs, setOrgs] = useState([])
+  const [page, setPage] = useState(0)
+  const [rowsPerPage, setRowsPerPage] = useState(10)
+  const { isAdmin } = useAuth()
 
   useEffect(() => {
-    api.get('/grievance-types').then(r => setTypes(r.data)).catch(console.error)
+    api.get('/grievance-types').then(r => setTypes(r.data)).catch(() => {})
   }, [])
 
   const getTypeName = (typeId) => {
     const type = types.find(t => t.Id === typeId)
     return type ? type.Type : typeId
   }
+
+  const getOrgInfo = (grievance) => {
+    // Use CollegeName and AisheCode directly from grievance data if available
+    if (grievance.CollegeName && grievance.AisheCode) {
+      return `${grievance.CollegeName}(${grievance.AisheCode})`
+    }
+    return 'N/A'
+  }
+
+  const handleChangePage = (event, newPage) => {
+    setPage(newPage)
+  }
+
+  const handleChangeRowsPerPage = (event) => {
+    setRowsPerPage(parseInt(event.target.value, 10))
+    setPage(0)
+  }
+
+  const paginatedGrievances = grievances.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -76,99 +99,115 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
           </Typography>
         </Box>
       ) : (
-        <TableContainer sx={{ borderRadius: 1, border: '1px solid #e0e0e0' }}>
-          <Table>
-            <TableHead sx={{ bgcolor: '#f5f5f5' }}>
-              <TableRow>
-                <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Student Name</TableCell>
-                <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Email</TableCell>
-                <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Mobile</TableCell>
-                <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Enrolment No</TableCell>
-                <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Type</TableCell>
-                <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Status</TableCell>
-                <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Actions</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {grievances.map((g, index) => (
-                <TableRow
-                  key={g.Id}
-                  sx={{
-                    '&:nth-of-type(odd)': { bgcolor: '#fafafa' },
-                    '&:hover': { bgcolor: '#f0f0f0' }
-                  }}
-                >
-                  <TableCell sx={{ fontSize: '0.9rem' }}>{g.StudentName}</TableCell>
-                  <TableCell sx={{ fontSize: '0.9rem' }}>{g.EmailId}</TableCell>
-                  <TableCell sx={{ fontSize: '0.9rem' }}>{g.MobileNo}</TableCell>
-                  <TableCell sx={{ fontSize: '0.9rem' }}>{g.EnrolmentNo}</TableCell>
-                  <TableCell sx={{ fontSize: '0.9rem' }}>{getTypeName(g.GrievanceTypeId)}</TableCell>
-                  <TableCell>
-                    <Box
-                      sx={{
-                        px: 1.5,
-                        py: 0.5,
-                        borderRadius: 1,
-                        display: 'inline-block',
-                        fontSize: '0.8rem',
-                        fontWeight: 'bold',
-                        bgcolor: getStatusColor(g.Status).bg,
-                        color: getStatusColor(g.Status).color
-                      }}
-                    >
-                      {g.Status}
-                    </Box>
-                  </TableCell>
-                  <TableCell>
+        <Box>
+          <TableContainer sx={{ borderRadius: 1, border: '1px solid #e0e0e0' }}>
+            <Table>
+              <TableHead sx={{ bgcolor: '#f5f5f5' }}>
+                <TableRow>
+                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Student Name</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Email</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Mobile</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Enrolment No</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>College Name(Aishe Code)</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Type</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Status</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Actions</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {paginatedGrievances.map((g, index) => (
+                  <TableRow
+                    key={g.Id}
+                    sx={{
+                      '&:nth-of-type(odd)': { bgcolor: '#fafafa' },
+                      '&:hover': { bgcolor: '#f0f0f0' }
+                    }}
+                  >
+                    <TableCell sx={{ fontSize: '0.9rem' }}>{g.StudentName}</TableCell>
+                    <TableCell sx={{ fontSize: '0.9rem' }}>{g.EmailId}</TableCell>
+                    <TableCell sx={{ fontSize: '0.9rem' }}>{g.MobileNo}</TableCell>
+                    <TableCell sx={{ fontSize: '0.9rem' }}>{g.EnrolmentNo}</TableCell>
+                  <TableCell sx={{ fontSize: '0.9rem' }}>{getOrgInfo(g)}</TableCell>
+                    <TableCell sx={{ fontSize: '0.9rem' }}>{getTypeName(g.GrievanceTypeId)}</TableCell>
+                    <TableCell>
+                      <Box
+                        sx={{
+                          px: 1.5,
+                          py: 0.5,
+                          borderRadius: 1,
+                          display: 'inline-block',
+                          fontSize: '0.8rem',
+                          fontWeight: 'bold',
+                          bgcolor: getStatusColor(g.Status).bg,
+                          color: getStatusColor(g.Status).color
+                        }}
+                      >
+                        {g.Status}
+                      </Box>
+                    </TableCell>
+                    <TableCell>
                     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                       <Button
                         size="small"
                         variant="outlined"
                         color="primary"
                         onClick={() => setViewDialog({ open: true, grievance: g })}
-                        startIcon={<Visibility />}
                         sx={{
-                          fontSize: '0.8rem',
-                          borderRadius: 1,
-                          textTransform: 'none'
+                          minWidth: 'auto',
+                          p: 1,
+                          borderRadius: 1
                         }}
                       >
-                        View
+                        <Visibility fontSize="small" />
                       </Button>
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        onClick={() => onEdit(g)}
-                        startIcon={<Edit />}
-                        sx={{
-                          fontSize: '0.8rem',
-                          borderRadius: 1,
-                          textTransform: 'none'
-                        }}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        color="error"
-                        onClick={() => setDeleteDialog({ open: true, grievance: g })}
-                        startIcon={<Delete />}
-                        sx={{
-                          fontSize: '0.8rem',
-                          borderRadius: 1,
-                          textTransform: 'none'
-                        }}
-                      >
-                        Delete
-                      </Button>
+                      {isAdmin && (
+                        <>
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            onClick={() => onEdit(g)}
+                            sx={{
+                              minWidth: 'auto',
+                              p: 1,
+                              borderRadius: 1
+                            }}
+                          >
+                            <Edit fontSize="small" />
+                          </Button>
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            color="error"
+                            onClick={() => setDeleteDialog({ open: true, grievance: g })}
+                            sx={{
+                              minWidth: 'auto',
+                              p: 1,
+                              borderRadius: 1
+                            }}
+                          >
+                            <Delete fontSize="small" />
+                          </Button>
+                        </>
+                      )}
                     </Box>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+
+          <TablePagination
+            component="div"
+            count={grievances.length}
+            page={page}
+            onPageChange={handleChangePage}
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={handleChangeRowsPerPage}
+            rowsPerPageOptions={[5, 10, 25, 50]}
+            sx={{ mt: 2 }}
+          />
+        </Box>
       )}
 
       {/* Delete Confirmation Dialog */}
@@ -274,11 +313,10 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
                 <Grid item xs={12}>
                   <Box sx={{ mb: 2 }}>
                     <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                      Organization
+                      College Name (Aishe Code)
                     </Typography>
                     <Typography variant="body1">
-                      {/* We could fetch organization details here if needed */}
-                      Organization ID: {viewDialog.grievance.OUId}
+                      {getOrgInfo(viewDialog.grievance)}
                     </Typography>
                   </Box>
                 </Grid>

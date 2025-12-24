@@ -5,20 +5,24 @@ import {
   IconButton,
   Menu,
   MenuItem,
-  Box
+  Box,
+  Button
 } from '@mui/material'
 import {
   AccountCircle,
-  Notifications as NotificationsIcon
+  Notifications as NotificationsIcon,
+  Login as LoginIcon
 } from '@mui/icons-material'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../contexts/AuthContext'
 
 const drawerWidth = 240
 
 export default function Navbar() {
   const [anchorEl, setAnchorEl] = useState(null)
   const navigate = useNavigate()
+  const { isAuthenticated, logout, isAdmin } = useAuth()
 
   const handleMenu = (event) => {
     setAnchorEl(event.currentTarget)
@@ -30,7 +34,12 @@ export default function Navbar() {
 
   const handleLogout = () => {
     setAnchorEl(null)
+    logout()
     navigate('/')
+  }
+
+  const handleLogin = () => {
+    navigate('/login')
   }
 
   return (
@@ -56,35 +65,54 @@ export default function Navbar() {
           >
             <NotificationsIcon />
           </IconButton>
-          <IconButton
-            size="large"
-            aria-label="account of current user"
-            aria-controls="menu-appbar"
-            aria-haspopup="true"
-            onClick={handleMenu}
-            color="inherit"
-          >
-            <AccountCircle />
-          </IconButton>
-          <Menu
-            id="menu-appbar"
-            anchorEl={anchorEl}
-            anchorOrigin={{
-              vertical: 'top',
-              horizontal: 'right',
-            }}
-            keepMounted
-            transformOrigin={{
-              vertical: 'top',
-              horizontal: 'right',
-            }}
-            open={Boolean(anchorEl)}
-            onClose={handleClose}
-          >
-            <MenuItem onClick={handleClose}>Profile</MenuItem>
-            <MenuItem onClick={handleClose}>Settings</MenuItem>
-            <MenuItem onClick={handleLogout}>Logout</MenuItem>
-          </Menu>
+
+          {isAuthenticated && isAdmin ? (
+            <>
+              <IconButton
+                size="large"
+                aria-label="account of current user"
+                aria-controls="menu-appbar"
+                aria-haspopup="true"
+                onClick={handleMenu}
+                color="inherit"
+              >
+                <AccountCircle />
+              </IconButton>
+              <Menu
+                id="menu-appbar"
+                anchorEl={anchorEl}
+                anchorOrigin={{
+                  vertical: 'top',
+                  horizontal: 'right',
+                }}
+                keepMounted
+                transformOrigin={{
+                  vertical: 'top',
+                  horizontal: 'right',
+                }}
+                open={Boolean(anchorEl)}
+                onClose={handleClose}
+              >
+                <MenuItem onClick={handleClose}>Profile</MenuItem>
+                <MenuItem onClick={handleClose}>Settings</MenuItem>
+                <MenuItem onClick={handleLogout}>Logout</MenuItem>
+              </Menu>
+            </>
+          ) : (
+            <Button
+              variant="contained"
+              startIcon={<LoginIcon />}
+              onClick={handleLogin}
+              sx={{
+                ml: 1,
+                borderRadius: 2,
+                textTransform: 'none',
+                fontWeight: 'bold'
+              }}
+            >
+              Admin Login
+            </Button>
+          )}
         </Box>
       </Toolbar>
     </AppBar>

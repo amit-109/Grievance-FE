@@ -21,15 +21,36 @@ export default function GrievanceForm({ onSubmit, initialData = null, onCancel =
   })
 
   useEffect(() => {
-    api.get('/organisational-units').then(r => setOrgs(r.data)).catch(console.error)
-    api.get('/grievance-types').then(r => setTypes(r.data)).catch(console.error)
+    const loadData = async () => {
+      try {
+        const [orgsResponse, typesResponse] = await Promise.all([
+          api.get('/organisational-units'),
+          api.get('/grievance-types')
+        ])
+        setOrgs(orgsResponse.data)
+        setTypes(typesResponse.data)
+      } catch (error) {
+        // Error loading form data
+      }
+    }
+    loadData()
   }, [])
 
   useEffect(() => {
     if (initialData) {
-      setForm({ ...initialData })
+      // If OUId is not present but AisheCode is, we need to find the OUId from organizations
+      let formData = { ...initialData }
+
+      if (!initialData.OUId && initialData.AisheCode && orgs.length > 0) {
+        const matchingOrg = orgs.find(org => org.AisheCode === initialData.AisheCode)
+        if (matchingOrg) {
+          formData.OUId = matchingOrg.Id
+        }
+      }
+
+      setForm(formData)
     }
-  }, [initialData])
+  }, [initialData, orgs])
 
   const handleSubmit = async () => {
     setLoading(true)
@@ -75,6 +96,7 @@ export default function GrievanceForm({ onSubmit, initialData = null, onCancel =
               )
             }
             value={orgs.find(o => o.Id === form.OUId) || null}
+            loading={orgs.length === 0}
             onChange={(e, v) => setForm({ ...form, OUId: v?.Id || '' })}
             renderInput={(params) => (
               <TextField
