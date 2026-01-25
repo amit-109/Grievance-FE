@@ -90,7 +90,7 @@ export default function GrievanceList({ grievances=[], loading, onEdit, onDelete
   }
 
   // Filter grievances based on search term and filters
-  const filteredGrievances = grievances.filter((g) => {
+  const filteredGrievances = (Array.isArray(grievances) ? grievances : []).filter((g) => {
     const matchesSearch = !searchTerm ||
       g.StudentName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       g.EmailId?.toLowerCase().includes(searchTerm.toLowerCase()) ||
