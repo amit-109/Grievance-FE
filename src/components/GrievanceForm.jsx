@@ -133,7 +133,7 @@ export default function GrievanceForm({ onSubmit, initialData = null, onCancel =
     return ''
   }
 
-  const isFormValid = form.OUId && form.GrievanceTypeId && form.EnrolmentNo && form.StudentName && form.GrievanceDetail
+  const isFormValid = form.OUId && form.GrievanceTypeId && form.EnrolmentNo && form.StudentName && form.GrievanceDetail && form.Attachment
 
   return (
     <>
@@ -328,6 +328,7 @@ export default function GrievanceForm({ onSubmit, initialData = null, onCancel =
               fullWidth
               label="Upload Transaction Slip(png,jpeg,pdf only)"
               type="file"
+              required
               InputLabelProps={ {
                 shrink: true,   // IMPORTANT for file input
               } }
