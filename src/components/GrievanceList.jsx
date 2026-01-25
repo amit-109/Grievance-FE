@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react'
 import {
-  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Button, Typography, Box, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid, Chip, TablePagination, Card, CardContent, useTheme, useMediaQuery, TextField, MenuItem, InputAdornment
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Button, Typography, Box, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid, Chip, TablePagination, Card, CardContent, useTheme, useMediaQuery, TextField, MenuItem, InputAdornment, Select
 } from '@mui/material'
 import { Search, FilterList } from '@mui/icons-material'
 import { Edit, Delete, Visibility } from '@mui/icons-material'
 import { api } from '../services/api'
 import { useAuth } from '../contexts/AuthContext'
 
-export default function GrievanceList({ grievances, loading, onEdit, onDelete }) {
+export default function GrievanceList({ grievances=[], loading, onEdit, onDelete, onStatusUpdate }) {
   const [deleteDialog, setDeleteDialog] = useState({ open: false, grievance: null })
   const [viewDialog, setViewDialog] = useState({ open: false, grievance: null })
   const [types, setTypes] = useState([])
@@ -17,12 +17,26 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
+  const [collegeFilter, setCollegeFilter] = useState('')
+  const [updatingStatusId, setUpdatingStatusId] = useState(null)
   const { isAdmin } = useAuth()
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
 
   useEffect(() => {
-    api.get('/grievance-types').then(r => setTypes(r.data)).catch(() => {})
+    const loadData = async () => {
+      try {
+        const [typesResponse, orgsResponse] = await Promise.all([
+          api.get('/grievance-types'),
+          api.get('/organisational-units')
+        ])
+        setTypes(typesResponse.data)
+        setOrgs(orgsResponse.data)
+      } catch (error) {
+        // Error loading filter data
+      }
+    }
+    loadData()
   }, [])
 
   const getTypeName = (typeId) => {
@@ -62,10 +76,16 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
     setPage(0) // Reset to first page when filtering
   }
 
+  const handleCollegeFilterChange = (event) => {
+    setCollegeFilter(event.target.value)
+    setPage(0) // Reset to first page when filtering
+  }
+
   const clearFilters = () => {
     setSearchTerm('')
     setStatusFilter('')
     setTypeFilter('')
+    setCollegeFilter('')
     setPage(0)
   }
 
@@ -79,8 +99,9 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
 
     const matchesStatus = !statusFilter || g.Status === statusFilter
     const matchesType = !typeFilter || g.GrievanceTypeId === typeFilter
+    const matchesCollege = !collegeFilter || g.OUId === collegeFilter
 
-    return matchesSearch && matchesStatus && matchesType
+    return matchesSearch && matchesStatus && matchesType && matchesCollege
   })
 
   const paginatedGrievances = filteredGrievances.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
@@ -112,18 +133,69 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
     }
   }
 
+  // const handleStatusChange = async (grievanceId, newStatus) => {
+  //   setUpdatingStatusId(grievanceId)
+  //   try {
+  //     await api.put(`/grievances/${grievanceId}`, { Status: newStatus })
+  //     onStatusUpdate(grievanceId, newStatus)
+  //     alert('Status updated successfully')
+  //   } catch (error) {
+  //     alert('Error updating status: ' + (error.response?.data?.message || error.message))
+  //   } finally {
+  //     setUpdatingStatusId(null)
+  //   }
+  // }
+  const handleStatusChange = async (grievanceId, newStatus) => {
+  setUpdatingStatusId(grievanceId)
+  try {
+    await api.patch(`/grievances/${grievanceId}/status`, {
+      status: newStatus
+    })
+
+    // update UI state via parent
+    onStatusUpdate(grievanceId, newStatus)
+
+    alert('Status updated successfully')
+  } catch (error) {
+    alert(
+      'Error updating status: ' +
+        (error.response?.data?.message || error.message)
+    )
+  } finally {
+    setUpdatingStatusId(null)
+  }
+}
+
+
+  const formatDateTime = (dateStr) => {
+    if (!dateStr) return '—'
+    return new Date(dateStr.replace(' ', 'T')).toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+  }
+
+const getAttachmentUrl = (path) => {
+  if (!path) return null
+  return `${import.meta.env.VITE_ASSET_BASE_URL}/uploads/${path}`
+}
+
+
   if (loading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+      <Box sx={ { display: 'flex', justifyContent: 'center', mt: 4 } }>
         <CircularProgress />
       </Box>
     )
   }
 
   return (
-    <Paper sx={{ p: 3, mt: 4, borderRadius: 2 }}>
-      <Box sx={{ mb: 3 }}>
-        <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 'bold', color: '#1976d2' }}>
+    <Paper sx={ { p: 3, mt: 4, borderRadius: 2 } }>
+      <Box sx={ { mb: 3 } }>
+        <Typography variant="h5" component="h2" gutterBottom sx={ { fontWeight: 'bold', color: '#1976d2' } }>
           Grievance Records
         </Typography>
         <Typography variant="body1" color="text.secondary">
@@ -131,30 +203,30 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
         </Typography>
       </Box>
 
-      {/* Search and Filter Controls */}
-      <Box sx={{ mb: 3, display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
+      {/* Search and Filter Controls */ }
+      <Box sx={ { mb: 3, display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center' } }>
         <TextField
           size="small"
           placeholder="Search by name, email, enrolment number, or mobile..."
-          value={searchTerm}
-          onChange={handleSearchChange}
-          InputProps={{
+          value={ searchTerm }
+          onChange={ handleSearchChange }
+          InputProps={ {
             startAdornment: (
               <InputAdornment position="start">
                 <Search />
               </InputAdornment>
             ),
-          }}
-          sx={{ minWidth: 300, flexGrow: 1 }}
+          } }
+          sx={ { minWidth: 300, flexGrow: 1 } }
         />
 
         <TextField
           select
           size="small"
           label="Filter by Status"
-          value={statusFilter}
-          onChange={handleStatusFilterChange}
-          sx={{ minWidth: 150 }}
+          value={ statusFilter }
+          onChange={ handleStatusFilterChange }
+          sx={ { minWidth: 150 } }
         >
           <MenuItem value="">All Status</MenuItem>
           <MenuItem value="Open">Open</MenuItem>
@@ -167,41 +239,57 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
           select
           size="small"
           label="Filter by Type"
-          value={typeFilter}
-          onChange={handleTypeFilterChange}
-          sx={{ minWidth: 150 }}
+          value={ typeFilter }
+          onChange={ handleTypeFilterChange }
+          sx={ { minWidth: 150 } }
         >
           <MenuItem value="">All Types</MenuItem>
-          {types.map((type) => (
-            <MenuItem key={type.Id} value={type.Id}>
-              {type.Type}
+          { types.map((type) => (
+            <MenuItem key={ type.Id } value={ type.Id }>
+              { type.Type }
             </MenuItem>
-          ))}
+          )) }
+        </TextField>
+
+        <TextField
+          select
+          size="small"
+          label="Filter by College"
+          value={ collegeFilter }
+          onChange={ handleCollegeFilterChange }
+          sx={ { minWidth: 150 } }
+        >
+          <MenuItem value="">All Colleges</MenuItem>
+          { orgs.map((org) => (
+            <MenuItem key={ org.Id } value={ org.Id }>
+              { org.CollegeName } ({ org.AisheCode })
+            </MenuItem>
+          )) }
         </TextField>
 
         <Button
           variant="outlined"
           size="small"
-          onClick={clearFilters}
-          startIcon={<FilterList />}
-          sx={{ minWidth: 'auto' }}
+          onClick={ clearFilters }
+          startIcon={ <FilterList /> }
+          sx={ { minWidth: 'auto' } }
         >
           Clear Filters
         </Button>
       </Box>
 
-      {/* Results Summary */}
-      <Box sx={{ mb: 2 }}>
+      {/* Results Summary */ }
+      <Box sx={ { mb: 2 } }>
         <Typography variant="body2" color="text.secondary">
-          Showing {filteredGrievances.length} of {grievances.length} grievances
-          {(searchTerm || statusFilter || typeFilter) && (
+          Showing { filteredGrievances.length } of { grievances.length } grievances
+          { (searchTerm || statusFilter || typeFilter || collegeFilter) && (
             <span> (filtered)</span>
-          )}
+          ) }
         </Typography>
       </Box>
 
-      {grievances.length === 0 ? (
-        <Box sx={{ textAlign: 'center', py: 8 }}>
+      { grievances.length === 0 ? (
+        <Box sx={ { textAlign: 'center', py: 8 } }>
           <Typography variant="h6" color="text.secondary">
             No grievances found
           </Typography>
@@ -212,32 +300,36 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
       ) : isMobile ? (
         // Mobile Card View
         <Box>
-          {paginatedGrievances.map((g) => (
-            <Card key={g.Id} sx={{ mb: 2, borderRadius: 2 }}>
-              <CardContent sx={{ pb: 2 }}>
-                <Box sx={{ mb: 2 }}>
-                  <Typography variant="h6" sx={{ fontWeight: 'bold', color: '#1976d2', mb: 1 }}>
-                    {g.StudentName}
+          { paginatedGrievances.map((g) => (
+            <Card key={ g.Id } sx={ { mb: 2, borderRadius: 2 } }>
+              <CardContent sx={ { pb: 2 } }>
+                <Box sx={ { mb: 2 } }>
+                  <Typography variant="h6" sx={ { fontWeight: 'bold', color: '#1976d2', mb: 1 } }>
+                    { g.StudentName }
                   </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-                    {g.EmailId}
+                  <Typography variant="body2" color="text.secondary" sx={ { mb: 0.5 } }>
+                    { g.EmailId }
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    {g.MobileNo} • {g.EnrolmentNo}
+                    { g.MobileNo } • { g.EnrolmentNo }
                   </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Created: { formatDateTime(g.DateCreated) }
+                  </Typography>
+
                 </Box>
 
-                <Box sx={{ mb: 2 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 'medium', mb: 0.5 }}>
-                    College: {getOrgInfo(g)}
+                <Box sx={ { mb: 2 } }>
+                  <Typography variant="body2" sx={ { fontWeight: 'medium', mb: 0.5 } }>
+                    College: { getOrgInfo(g) }
                   </Typography>
-                  <Typography variant="body2" sx={{ mb: 0.5 }}>
-                    Type: {getTypeName(g.GrievanceTypeId)}
+                  <Typography variant="body2" sx={ { mb: 0.5 } }>
+                    Type: { getTypeName(g.GrievanceTypeId) }
                   </Typography>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Box sx={ { display: 'flex', alignItems: 'center', gap: 1 } }>
                     <Typography variant="body2">Status:</Typography>
                     <Box
-                      sx={{
+                      sx={ {
                         px: 1.5,
                         py: 0.5,
                         borderRadius: 1,
@@ -246,153 +338,200 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
                         fontWeight: 'bold',
                         bgcolor: getStatusColor(g.Status).bg,
                         color: getStatusColor(g.Status).color
-                      }}
+                      } }
                     >
-                      {g.Status}
+                      { g.Status }
                     </Box>
                   </Box>
                 </Box>
 
-                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                <Box sx={ { display: 'flex', gap: 1, flexWrap: 'wrap' } }>
                   <Button
                     size="small"
                     variant="outlined"
                     color="primary"
-                    onClick={() => setViewDialog({ open: true, grievance: g })}
-                    sx={{
+                    onClick={ () => setViewDialog({ open: true, grievance: g }) }
+                    sx={ {
                       minWidth: 'auto',
                       px: 2,
                       borderRadius: 1
-                    }}
+                    } }
                   >
-                    <Visibility fontSize="small" sx={{ mr: 0.5 }} />
+                    <Visibility fontSize="small" sx={ { mr: 0.5 } } />
                     View
                   </Button>
-                  {isAdmin && (
+                  { isAdmin && (
                     <>
                       <Button
                         size="small"
                         variant="outlined"
-                        onClick={() => onEdit(g)}
-                        sx={{
+                        onClick={ () => onEdit(g) }
+                        sx={ {
                           minWidth: 'auto',
                           px: 2,
                           borderRadius: 1
-                        }}
+                        } }
                       >
-                        <Edit fontSize="small" sx={{ mr: 0.5 }} />
+                        <Edit fontSize="small" sx={ { mr: 0.5 } } />
                         Edit
                       </Button>
                       <Button
                         size="small"
                         variant="outlined"
                         color="error"
-                        onClick={() => setDeleteDialog({ open: true, grievance: g })}
-                        sx={{
+                        onClick={ () => setDeleteDialog({ open: true, grievance: g }) }
+                        sx={ {
                           minWidth: 'auto',
                           px: 2,
                           borderRadius: 1
-                        }}
+                        } }
                       >
-                        <Delete fontSize="small" sx={{ mr: 0.5 }} />
+                        <Delete fontSize="small" sx={ { mr: 0.5 } } />
                         Delete
                       </Button>
                     </>
-                  )}
+                  ) }
                 </Box>
               </CardContent>
             </Card>
-          ))}
+          )) }
 
           <TablePagination
             component="div"
-            count={filteredGrievances.length}
-            page={page}
-            onPageChange={handleChangePage}
-            rowsPerPage={rowsPerPage}
-            onRowsPerPageChange={handleChangeRowsPerPage}
-            rowsPerPageOptions={[5, 10, 25, 50]}
-            sx={{ mt: 2 }}
+            count={ filteredGrievances.length }
+            page={ page }
+            onPageChange={ handleChangePage }
+            rowsPerPage={ rowsPerPage }
+            onRowsPerPageChange={ handleChangeRowsPerPage }
+            rowsPerPageOptions={ [5, 10, 25, 50] }
+            sx={ { mt: 2 } }
           />
         </Box>
       ) : (
         // Desktop Table View
         <Box>
-          <TableContainer sx={{ borderRadius: 1, border: '1px solid #e0e0e0' }}>
+          <TableContainer sx={ { borderRadius: 1, border: '1px solid #e0e0e0' } }>
             <Table>
-              <TableHead sx={{ bgcolor: '#f5f5f5' }}>
+              <TableHead sx={ { bgcolor: '#f5f5f5' } }>
                 <TableRow>
-                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem', width: '60px' }}>S.No</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Student Name</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Email</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Mobile</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Enrolment No</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>College Name(Aishe Code)</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Type</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Status</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Actions</TableCell>
+                  <TableCell sx={ { fontWeight: 'bold', fontSize: '0.9rem', width: '60px' } }>S.No</TableCell>
+                  <TableCell sx={ { fontWeight: 'bold', fontSize: '0.9rem' } }>Student Name</TableCell>
+                  <TableCell sx={ { fontWeight: 'bold', fontSize: '0.9rem' } }>Email</TableCell>
+                  <TableCell sx={ { fontWeight: 'bold', fontSize: '0.9rem' } }>Mobile</TableCell>
+                  <TableCell sx={ { fontWeight: 'bold', fontSize: '0.9rem' } }>Enrolment No</TableCell>
+                  <TableCell sx={ { fontWeight: 'bold', fontSize: '0.9rem' } }>College Name(Aishe Code)</TableCell>
+                  <TableCell sx={ { fontWeight: 'bold', fontSize: '0.9rem' } }>Type</TableCell>
+                  <TableCell sx={ { fontWeight: 'bold', fontSize: '0.9rem' } }>Status</TableCell>
+                  <TableCell sx={ { fontWeight: 'bold', fontSize: '0.9rem' } }>Created Date </TableCell>
+                  <TableCell sx={ { fontWeight: 'bold', fontSize: '0.9rem' } }>Transaction Slip </TableCell>
+
+                  <TableCell sx={ { fontWeight: 'bold', fontSize: '0.9rem' } }>Actions</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {paginatedGrievances.map((g, index) => (
+                { paginatedGrievances.map((g, index) => (
                   <TableRow
-                    key={g.Id}
-                    sx={{
+                    key={ g.Id }
+                    sx={ {
                       '&:nth-of-type(odd)': { bgcolor: '#fafafa' },
                       '&:hover': { bgcolor: '#f0f0f0' }
-                    }}
+                    } }
                   >
-                    <TableCell sx={{ fontSize: '0.9rem', fontWeight: 'bold' }}>
-                      {page * rowsPerPage + index + 1}
+                    <TableCell sx={ { fontSize: '0.9rem', fontWeight: 'bold' } }>
+                      { page * rowsPerPage + index + 1 }
                     </TableCell>
-                    <TableCell sx={{ fontSize: '0.9rem' }}>{g.StudentName}</TableCell>
-                    <TableCell sx={{ fontSize: '0.9rem' }}>{g.EmailId}</TableCell>
-                    <TableCell sx={{ fontSize: '0.9rem' }}>{g.MobileNo}</TableCell>
-                    <TableCell sx={{ fontSize: '0.9rem' }}>{g.EnrolmentNo}</TableCell>
-                    <TableCell sx={{ fontSize: '0.9rem' }}>{getOrgInfo(g)}</TableCell>
-                    <TableCell sx={{ fontSize: '0.9rem' }}>{getTypeName(g.GrievanceTypeId)}</TableCell>
+                    <TableCell sx={ { fontSize: '0.9rem' } }>{ g.StudentName }</TableCell>
+                    <TableCell sx={ { fontSize: '0.9rem' } }>{ g.EmailId }</TableCell>
+                    <TableCell sx={ { fontSize: '0.9rem' } }>{ g.MobileNo }</TableCell>
+                    <TableCell sx={ { fontSize: '0.9rem' } }>{ g.EnrolmentNo }</TableCell>
+                    <TableCell sx={ { fontSize: '0.9rem' } }>{ getOrgInfo(g) }</TableCell>
+                    <TableCell sx={ { fontSize: '0.9rem' } }>{ getTypeName(g.GrievanceTypeId) }</TableCell>
                     <TableCell>
-                      <Box
-                        sx={{
-                          px: 1.5,
-                          py: 0.5,
-                          borderRadius: 1,
-                          display: 'inline-block',
-                          fontSize: '0.8rem',
-                          fontWeight: 'bold',
-                          bgcolor: getStatusColor(g.Status).bg,
-                          color: getStatusColor(g.Status).color
-                        }}
-                      >
-                        {g.Status}
-                      </Box>
+                      { isAdmin ? (
+                        <Select
+                          size="small"
+                          value={ g.Status }
+                          onChange={ (e) => handleStatusChange(g.Id, e.target.value) }
+                          disabled={ updatingStatusId === g.Id }
+                          sx={ {
+                            fontSize: '0.8rem',
+                            fontWeight: 'bold',
+                            bgcolor: getStatusColor(g.Status).bg,
+                            color: getStatusColor(g.Status).color,
+                            borderRadius: 1,
+                            minWidth: 120
+                          } }
+                        >
+                          <MenuItem value="Open">Open</MenuItem>
+                          <MenuItem value="In Progress">In Progress</MenuItem>
+                          <MenuItem value="Resolved">Resolved</MenuItem>
+                          <MenuItem value="Closed">Closed</MenuItem>
+                        </Select>
+                      ) : (
+                        <Box
+                          sx={ {
+                            px: 1.5,
+                            py: 0.5,
+                            borderRadius: 1,
+                            display: 'inline-block',
+                            fontSize: '0.8rem',
+                            fontWeight: 'bold',
+                            bgcolor: getStatusColor(g.Status).bg,
+                            color: getStatusColor(g.Status).color
+                          } }
+                        >
+                          { g.Status }
+                        </Box>
+                      ) }
                     </TableCell>
+                    <TableCell sx={ { fontSize: '0.85rem', color: 'text.secondary' } }>
+                      { formatDateTime(g.DateCreated) }
+                    </TableCell>
+                    <TableCell sx={ { fontSize: '0.9rem' } }>
+                      { g.Attachment ? (
+                        <a
+                          href={ getAttachmentUrl(g.Attachment) }
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={ {
+                            color: '#1976d2',
+                            textDecoration: 'underline',
+                            cursor: 'pointer'
+                          } }
+                        >
+                          View
+                        </a>
+                      ) : (
+                        '—'
+                      ) }
+                    </TableCell>
+
                     <TableCell>
-                      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                      <Box sx={ { display: 'flex', gap: 1, flexWrap: 'wrap' } }>
                         <Button
                           size="small"
                           variant="outlined"
                           color="primary"
-                          onClick={() => setViewDialog({ open: true, grievance: g })}
-                          sx={{
+                          onClick={ () => setViewDialog({ open: true, grievance: g }) }
+                          sx={ {
                             minWidth: 'auto',
                             p: 1,
                             borderRadius: 1
-                          }}
+                          } }
                         >
                           <Visibility fontSize="small" />
                         </Button>
-                        {isAdmin && (
+                        { isAdmin && (
                           <>
                             <Button
                               size="small"
                               variant="outlined"
-                              onClick={() => onEdit(g)}
-                              sx={{
+                              onClick={ () => onEdit(g) }
+                              sx={ {
                                 minWidth: 'auto',
                                 p: 1,
                                 borderRadius: 1
-                              }}
+                              } }
                             >
                               <Edit fontSize="small" />
                             </Button>
@@ -400,167 +539,188 @@ export default function GrievanceList({ grievances, loading, onEdit, onDelete })
                               size="small"
                               variant="outlined"
                               color="error"
-                              onClick={() => setDeleteDialog({ open: true, grievance: g })}
-                              sx={{
+                              onClick={ () => setDeleteDialog({ open: true, grievance: g }) }
+                              sx={ {
                                 minWidth: 'auto',
                                 p: 1,
                                 borderRadius: 1
-                              }}
+                              } }
                             >
                               <Delete fontSize="small" />
                             </Button>
                           </>
-                        )}
+                        ) }
                       </Box>
                     </TableCell>
                   </TableRow>
-                ))}
+                )) }
               </TableBody>
             </Table>
           </TableContainer>
 
           <TablePagination
             component="div"
-            count={filteredGrievances.length}
-            page={page}
-            onPageChange={handleChangePage}
-            rowsPerPage={rowsPerPage}
-            onRowsPerPageChange={handleChangeRowsPerPage}
-            rowsPerPageOptions={[5, 10, 25, 50]}
-            sx={{ mt: 2 }}
+            count={ filteredGrievances.length }
+            page={ page }
+            onPageChange={ handleChangePage }
+            rowsPerPage={ rowsPerPage }
+            onRowsPerPageChange={ handleChangeRowsPerPage }
+            rowsPerPageOptions={ [5, 10, 25, 50] }
+            sx={ { mt: 2 } }
           />
         </Box>
-      )}
+      ) }
 
-      {/* Delete Confirmation Dialog */}
+      {/* Delete Confirmation Dialog */ }
       <Dialog
-        open={deleteDialog.open}
-        onClose={() => setDeleteDialog({ open: false, grievance: null })}
+        open={ deleteDialog.open }
+        onClose={ () => setDeleteDialog({ open: false, grievance: null }) }
       >
         <DialogTitle>Confirm Delete</DialogTitle>
         <DialogContent>
-          Are you sure you want to delete this grievance for {deleteDialog.grievance?.StudentName}?
+          Are you sure you want to delete this grievance for { deleteDialog.grievance?.StudentName }?
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDeleteDialog({ open: false, grievance: null })}>
+          <Button onClick={ () => setDeleteDialog({ open: false, grievance: null }) }>
             Cancel
           </Button>
-          <Button onClick={handleDelete} color="error">
+          <Button onClick={ handleDelete } color="error">
             Delete
           </Button>
         </DialogActions>
       </Dialog>
 
-      {/* View Grievance Details Dialog */}
+      {/* View Grievance Details Dialog */ }
       <Dialog
-        open={viewDialog.open}
-        onClose={() => setViewDialog({ open: false, grievance: null })}
+        open={ viewDialog.open }
+        onClose={ () => setViewDialog({ open: false, grievance: null }) }
         maxWidth="md"
         fullWidth
       >
-        <DialogTitle sx={{ bgcolor: '#f5f5f5', pb: 1 }}>
-          <Typography variant="h6" component="div" sx={{ fontWeight: 'bold', color: '#1976d2' }}>
+        <DialogTitle sx={ { bgcolor: '#f5f5f5', pb: 1 } }>
+          <Typography variant="h6" component="div" sx={ { fontWeight: 'bold', color: '#1976d2' } }>
             Grievance Details
           </Typography>
         </DialogTitle>
-        <DialogContent sx={{ pt: 3 }}>
-          {viewDialog.grievance && (
+        <DialogContent sx={ { pt: 3 } }>
+          { viewDialog.grievance && (
             <Box>
-              <Grid container spacing={2}>
-                <Grid item xs={12} sm={6}>
-                  <Box sx={{ mb: 2 }}>
+              <Grid container spacing={ 2 }>
+                <Grid item xs={ 12 } sm={ 6 }>
+                  <Box sx={ { mb: 2 } }>
                     <Typography variant="subtitle2" color="text.secondary" gutterBottom>
                       Student Name
                     </Typography>
-                    <Typography variant="body1" sx={{ fontWeight: 'medium' }}>
-                      {viewDialog.grievance.StudentName}
+                    <Typography variant="body1" sx={ { fontWeight: 'medium' } }>
+                      { viewDialog.grievance.StudentName }
                     </Typography>
                   </Box>
                 </Grid>
-                <Grid item xs={12} sm={6}>
-                  <Box sx={{ mb: 2 }}>
+                <Grid item xs={ 12 } sm={ 6 }>
+                  <Box sx={ { mb: 2 } }>
                     <Typography variant="subtitle2" color="text.secondary" gutterBottom>
                       Email Address
                     </Typography>
                     <Typography variant="body1">
-                      {viewDialog.grievance.EmailId}
+                      { viewDialog.grievance.EmailId }
                     </Typography>
                   </Box>
                 </Grid>
-                <Grid item xs={12} sm={6}>
-                  <Box sx={{ mb: 2 }}>
+                <Grid item xs={ 12 } sm={ 6 }>
+                  <Box sx={ { mb: 2 } }>
                     <Typography variant="subtitle2" color="text.secondary" gutterBottom>
                       Mobile Number
                     </Typography>
                     <Typography variant="body1">
-                      {viewDialog.grievance.MobileNo}
+                      { viewDialog.grievance.MobileNo }
                     </Typography>
                   </Box>
                 </Grid>
-                <Grid item xs={12} sm={6}>
-                  <Box sx={{ mb: 2 }}>
+                <Grid item xs={ 12 } sm={ 6 }>
+                  <Box sx={ { mb: 2 } }>
                     <Typography variant="subtitle2" color="text.secondary" gutterBottom>
                       Enrolment Number
                     </Typography>
                     <Typography variant="body1">
-                      {viewDialog.grievance.EnrolmentNo}
+                      { viewDialog.grievance.EnrolmentNo }
                     </Typography>
                   </Box>
                 </Grid>
-                <Grid item xs={12} sm={6}>
-                  <Box sx={{ mb: 2 }}>
+                <Grid item xs={ 12 } sm={ 6 }>
+                  <Box sx={ { mb: 2 } }>
                     <Typography variant="subtitle2" color="text.secondary" gutterBottom>
                       Grievance Type
                     </Typography>
                     <Typography variant="body1">
-                      {getTypeName(viewDialog.grievance.GrievanceTypeId)}
+                      { getTypeName(viewDialog.grievance.GrievanceTypeId) }
                     </Typography>
                   </Box>
                 </Grid>
-                <Grid item xs={12} sm={6}>
-                  <Box sx={{ mb: 2 }}>
+                <Grid item xs={ 12 } sm={ 6 }>
+                  <Box sx={ { mb: 2 } }>
+                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                      Grievance Type
+                    </Typography>
+                    <Typography variant="body1">
+                      { getTypeName(viewDialog.grievance.GrievanceTypeId) }
+                    </Typography>
+                  </Box>
+                </Grid>
+                <Grid item xs={ 12 } sm={ 6 }>
+                  <Box sx={ { mb: 2 } }>
                     <Typography variant="subtitle2" color="text.secondary" gutterBottom>
                       Status
                     </Typography>
                     <Chip
-                      label={viewDialog.grievance.Status}
-                      sx={{
+                      label={ viewDialog.grievance.Status }
+                      sx={ {
                         bgcolor: getStatusColor(viewDialog.grievance.Status).bg,
                         color: getStatusColor(viewDialog.grievance.Status).color,
                         fontWeight: 'bold'
-                      }}
+                      } }
                     />
+
                   </Box>
                 </Grid>
-                <Grid item xs={12}>
-                  <Box sx={{ mb: 2 }}>
+                <Grid item xs={ 12 }>
+                  <Box sx={ { mb: 2 } }>
                     <Typography variant="subtitle2" color="text.secondary" gutterBottom>
                       College Name (Aishe Code)
                     </Typography>
                     <Typography variant="body1">
-                      {getOrgInfo(viewDialog.grievance)}
+                      { getOrgInfo(viewDialog.grievance) }
                     </Typography>
                   </Box>
                 </Grid>
-                <Grid item xs={12}>
-                  <Box sx={{ mb: 2 }}>
+                <Grid item xs={ 12 }>
+                  <Box sx={ { mb: 2 } }>
                     <Typography variant="subtitle2" color="text.secondary" gutterBottom>
                       Grievance Details
                     </Typography>
-                    <Typography variant="body1" sx={{ whiteSpace: 'pre-wrap', bgcolor: '#f9f9f9', p: 2, borderRadius: 1 }}>
-                      {viewDialog.grievance.GrievanceDetail}
+                    <Typography variant="body1" sx={ { whiteSpace: 'pre-wrap', bgcolor: '#f9f9f9', p: 2, borderRadius: 1 } }>
+                      { viewDialog.grievance.GrievanceDetail }
                     </Typography>
                   </Box>
                 </Grid>
               </Grid>
             </Box>
-          )}
+          ) }
+          <Grid item xs={ 12 } sm={ 6 }>
+            <Box sx={ { mb: 2 } }>
+              <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                Created Date
+              </Typography>
+              <Typography variant="body1">
+                { formatDateTime(viewDialog.grievance?.DateCreated) }
+              </Typography>
+            </Box>
+          </Grid>
         </DialogContent>
-        <DialogActions sx={{ p: 3, pt: 0 }}>
+        <DialogActions sx={ { p: 3, pt: 0 } }>
           <Button
-            onClick={() => setViewDialog({ open: false, grievance: null })}
+            onClick={ () => setViewDialog({ open: false, grievance: null }) }
             variant="outlined"
-            sx={{ borderRadius: 2 }}
+            sx={ { borderRadius: 2 } }
           >
             Close
           </Button>

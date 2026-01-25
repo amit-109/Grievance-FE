@@ -4,10 +4,14 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
-  },
+  "dev": "vite",
+  "dev:uat": "vite --mode uat",
+  "build": "vite build",
+  "build:uat": "vite build --mode uat",
+  "preview": "vite preview"
+},
+
+
   "dependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
