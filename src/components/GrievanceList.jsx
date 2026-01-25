@@ -423,7 +423,7 @@ const getAttachmentUrl = (path) => {
                   <TableCell sx={ { fontWeight: 'bold', fontSize: '0.9rem' } }>Type</TableCell>
                   <TableCell sx={ { fontWeight: 'bold', fontSize: '0.9rem' } }>Status</TableCell>
                   <TableCell sx={ { fontWeight: 'bold', fontSize: '0.9rem' } }>Created Date </TableCell>
-                  <TableCell sx={ { fontWeight: 'bold', fontSize: '0.9rem' } }>Transaction Slip </TableCell>
+                  {isAdmin && <TableCell sx={ { fontWeight: 'bold', fontSize: '0.9rem' } }>Transaction Slip </TableCell>}
 
                   <TableCell sx={ { fontWeight: 'bold', fontSize: '0.9rem' } }>Actions</TableCell>
                 </TableRow>
@@ -487,13 +487,13 @@ const getAttachmentUrl = (path) => {
                     <TableCell sx={ { fontSize: '0.85rem', color: 'text.secondary' } }>
                       { formatDateTime(g.DateCreated) }
                     </TableCell>
-                    <TableCell sx={ { fontSize: '0.9rem' } }>
+                    {isAdmin && <TableCell sx={ { fontSize: '0.9rem' } }>
                       { g.Attachment ? (
                         <a
                           href={ getAttachmentUrl(g.Attachment) }
                           target="_blank"
                           rel="noopener noreferrer"
-                          style={ {
+                          style= { {
                             color: '#1976d2',
                             textDecoration: 'underline',
                             cursor: 'pointer'
@@ -504,7 +504,7 @@ const getAttachmentUrl = (path) => {
                       ) : (
                         '—'
                       ) }
-                    </TableCell>
+                    </TableCell>}
 
                     <TableCell>
                       <Box sx={ { display: 'flex', gap: 1, flexWrap: 'wrap' } }>
